@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "package": "com.yelf42.chonk.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "minVersion": "0.8",
+  "client": [
+  ],
+  "mixins": [
+    "EndDragonFightMixin",
+    "FallingBlockEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
