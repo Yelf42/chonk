@@ -3,21 +3,28 @@ package com.yelf42.chonk.blocks;
 import com.mojang.serialization.MapCodec;
 import com.yelf42.chonk.entities.FallingInvertedEggBlockEntity;
 import com.yelf42.chonk.registry.ModBlockEntities;
+import com.yelf42.chonk.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
@@ -82,5 +89,25 @@ public class InvertedEggBlock extends BaseEntityBlock {
 
     public void animateTick(BlockState blockState, Level level, BlockPos blockPos, RandomSource randomSource) {
         // TODO
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState blockState, Level level, BlockPos blockPos, Player player, BlockHitResult blockHitResult) {
+        if (player.getMainHandItem().isEmpty()) {
+            if (!level.isClientSide()) {
+                level.setBlock(blockPos, Blocks.AIR.defaultBlockState(), 3);
+                // TODO sfx
+                player.addItem(new ItemStack(ModBlocks.INVERTED_EGG.get().asItem(), 1));
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide());
+        }
+
+        return super.useWithoutItem(blockState, level, blockPos, player, blockHitResult);
+    }
+
+    @Override
+    public void wasExploded(Level level, BlockPos blockPos, Explosion explosion) {
+        // TODO
+        super.wasExploded(level, blockPos, explosion);
     }
 }

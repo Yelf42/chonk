@@ -13,5 +13,4 @@ public class FallingInvertedEggBlockEntityRenderer extends GeoEntityRenderer<Fal
         super(renderManager, new DefaultedBlockGeoModel<>(Chonk.identifier("inverted_egg")));
         addRenderLayer(new AutoGlowingGeoLayer<>(this));
     }
-
 }

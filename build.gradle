@@ -36,6 +36,8 @@ subprojects {
                 includeGroup("software.bernie.geckolib")
             }
         }
+
+        maven { url 'https://repo.sleeping.town/' }
     }
 
     loom {

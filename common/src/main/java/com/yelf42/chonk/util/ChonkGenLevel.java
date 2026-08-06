@@ -1,11 +1,14 @@
 package com.yelf42.chonk.util;
 
+import com.yelf42.chonk.Chonk;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.Registry;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -17,6 +20,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
@@ -28,8 +32,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkSource;
+import net.minecraft.world.level.chunk.ProtoChunk;
+import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.status.ChunkType;
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.gameevent.GameEvent;
@@ -45,7 +52,10 @@ import net.minecraft.world.ticks.WorldGenTickAccess;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -53,8 +63,8 @@ import java.util.function.Supplier;
 public class ChonkGenLevel implements WorldGenLevel {
 
     private final ServerLevel level;
-    private final ChunkAccess chunk;
     private final ChunkPos centerPos;
+    private final Map<ChunkPos, ChunkAccess> chunks;
     private final Holder<Biome> biome;
     private final long seed;
     private final LevelData levelData;
@@ -64,30 +74,61 @@ public class ChonkGenLevel implements WorldGenLevel {
     private final WorldGenTickAccess<Block> blockTicks;
     private final WorldGenTickAccess<Fluid> fluidTicks;
     private final AtomicLong subTickCount = new AtomicLong();
+    private final LevelHeightAccessor heightAccessor;
 
     @Nullable
     private Supplier<String> currentlyGenerating;
 
-    public ChonkGenLevel(ServerLevel level, ChunkAccess chunk, Holder<Biome> biome) {
+    public ChonkGenLevel(ServerLevel level, ChunkAccess centerChunk, Holder<Biome> biome) {
         this.level = level;
-        this.chunk = chunk;
-
-        this.blockTicks = new WorldGenTickAccess<>(pos -> this.chunk.getBlockTicks());
-        this.fluidTicks = new WorldGenTickAccess<>(pos -> this.chunk.getFluidTicks());
-
-        this.centerPos = chunk.getPos();
+        this.centerPos = centerChunk.getPos();
         this.biome = biome;
+
+        this.heightAccessor = new LevelHeightAccessor() {
+            @Override public int getHeight() { return centerChunk.getHeight(); }
+            @Override public int getMinBuildHeight() { return centerChunk.getMinBuildHeight(); }
+        };
+        Registry<Biome> biomeRegistry = level.registryAccess().registryOrThrow(Registries.BIOME);
+
+        this.chunks = new HashMap<>(9);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                ChunkPos pos = new ChunkPos(centerPos.x + dx, centerPos.z + dz);
+                if (dx == 0 && dz == 0) {
+                    this.chunks.put(pos, centerChunk);
+                } else {
+                    this.chunks.put(pos, buildPaddingChunk(pos, heightAccessor, biomeRegistry));
+                }
+            }
+        }
+
+        this.blockTicks = new WorldGenTickAccess<>(pos -> resolveOrCenter(pos).getBlockTicks());
+        this.fluidTicks = new WorldGenTickAccess<>(pos -> resolveOrCenter(pos).getFluidTicks());
+
         this.seed = level.getSeed();
         this.levelData = level.getLevelData();
         this.random = level.getChunkSource().randomState()
                 .getOrCreateRandomFactory(ResourceLocation.fromNamespaceAndPath("chonk", "gen_level_random"))
                 .at(this.centerPos.getWorldPosition());
         this.dimensionType = level.dimensionType();
+        // TODO this.dimensionType = level.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE).get(BuiltinDimensionTypes.NETHER);
         this.biomeManager = new BiomeManager((x, y, z) -> this.biome, BiomeManager.obfuscateSeed(this.seed));
     }
 
-    private boolean inChunk(int sectionX, int sectionZ) {
-        return sectionX == this.centerPos.x && sectionZ == this.centerPos.z;
+    private static ChunkAccess buildPaddingChunk(ChunkPos pos, LevelHeightAccessor heightAccessor, Registry<Biome> biomeRegistry) {
+        ProtoChunk padding = new ProtoChunk(pos, UpgradeData.EMPTY, heightAccessor, biomeRegistry, null);
+        padding.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
+        Heightmap.primeHeightmaps(padding, EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG));
+        return padding;
+    }
+
+    private boolean inRange(int sectionX, int sectionZ) {
+        return Math.abs(sectionX - this.centerPos.x) <= 1 && Math.abs(sectionZ - this.centerPos.z) <= 1;
+    }
+
+    private ChunkAccess resolveOrCenter(BlockPos pos) {
+        ChunkAccess c = getChunk(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+        return c != null ? c : this.chunks.get(this.centerPos);
     }
 
     @Override
@@ -104,12 +145,13 @@ public class ChonkGenLevel implements WorldGenLevel {
     @Nullable
     @Override
     public ChunkAccess getChunk(int i, int j, ChunkStatus chunkStatus, boolean bl) {
-        return inChunk(i, j) ? this.chunk : null;
+        if (!inRange(i, j)) return null;
+        return this.chunks.get(new ChunkPos(i, j));
     }
 
     @Override
     public boolean hasChunk(int i, int j) {
-        return inChunk(i, j);
+        return inRange(i, j);
     }
 
     @Override
@@ -171,43 +213,48 @@ public class ChonkGenLevel implements WorldGenLevel {
 
     @Override
     public boolean ensureCanWrite(BlockPos pos) {
-        return inChunk(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+        return inRange(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
     }
 
     @Override
     public boolean setBlock(BlockPos pos, BlockState state, int flags, int recursionLeft) {
         if (!ensureCanWrite(pos)) return false;
 
-        BlockState old = this.chunk.setBlockState(pos, state, false);
+        ChunkAccess c = getChunk(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+        if (c == null) return false; // shouldn't happen given ensureCanWrite just passed, but stay defensive
+
+        BlockState old = c.setBlockState(pos, state, false);
         if (old != null) {
             this.level.onBlockStateChange(pos, old, state);
         }
 
         if (state.hasBlockEntity()) {
-            if (this.chunk.getPersistedStatus().getChunkType() == ChunkType.LEVELCHUNK) {
+            if (c.getPersistedStatus().getChunkType() == ChunkType.LEVELCHUNK) {
                 BlockEntity be = ((EntityBlock) state.getBlock()).newBlockEntity(pos, state);
-                if (be != null) this.chunk.setBlockEntity(be);
-                else this.chunk.removeBlockEntity(pos);
+                if (be != null) c.setBlockEntity(be);
+                else c.removeBlockEntity(pos);
             }
         } else if (old != null && old.hasBlockEntity()) {
-            this.chunk.removeBlockEntity(pos);
+            c.removeBlockEntity(pos);
         }
 
         if (state.hasPostProcess(this, pos)) {
-            this.chunk.markPosForPostprocessing(pos);
+            c.markPosForPostprocessing(pos);
         }
         return true;
     }
 
     @Override
     public boolean addFreshEntity(Entity entity) {
-        int i = SectionPos.blockToSectionCoord(entity.getBlockX());
-        int j = SectionPos.blockToSectionCoord(entity.getBlockZ());
-        if (inChunk(i, j)) {
-            this.chunk.addEntity(entity);
-            return true;
-        }
         return false;
+//        int i = SectionPos.blockToSectionCoord(entity.getBlockX());
+//        int j = SectionPos.blockToSectionCoord(entity.getBlockZ());
+//        ChunkAccess c = getChunk(i, j, ChunkStatus.EMPTY, false);
+//        if (c != null) {
+//            c.addEntity(entity);
+//            return true;
+//        }
+//        return false;
     }
 
     @Override
@@ -289,7 +336,13 @@ public class ChonkGenLevel implements WorldGenLevel {
 
     @Override
     public int getHeight(Heightmap.Types types, int x, int z) {
-        return this.chunk.getHeight(types, x & 15, z & 15) + 1;
+        if (types.equals(Heightmap.Types.OCEAN_FLOOR_WG)) {
+            // Bit hacky, but helps and doesn't affect much
+            return 512;
+        }
+        ChunkAccess c = getChunk(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z));
+        return c != null ? c.getHeight(types, x & 15, z & 15) + 1
+                : this.level.getMinBuildHeight();
     }
 
     @Override
@@ -336,12 +389,12 @@ public class ChonkGenLevel implements WorldGenLevel {
 
     @Override
     public int getMinBuildHeight() {
-        return this.level.getMinBuildHeight();
+        return this.heightAccessor.getMinBuildHeight();
     }
 
     @Override
     public int getHeight() {
-        return this.level.getHeight();
+        return this.heightAccessor.getHeight();
     }
 
     @Override

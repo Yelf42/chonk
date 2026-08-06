@@ -5,18 +5,20 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraft.world.level.levelgen.GenerationStep;
-import net.minecraft.world.level.levelgen.LegacyRandomSource;
-import net.minecraft.world.level.levelgen.RandomSupport;
-import net.minecraft.world.level.levelgen.WorldgenRandom;
-import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+import net.minecraft.world.level.levelgen.*;
+import net.minecraft.world.level.levelgen.heightproviders.HeightProvider;
+import net.minecraft.world.level.levelgen.heightproviders.HeightProviderType;
+import net.minecraft.world.level.levelgen.heightproviders.UniformHeight;
+import net.minecraft.world.level.levelgen.placement.*;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
-// TODO seems to have an issue where it generates a stripe of features only?
 public final class ChonkFeatureDecorator {
 
     private ChonkFeatureDecorator() {}
@@ -67,36 +69,103 @@ public final class ChonkFeatureDecorator {
 
         Session s = new Session(genLevel, generator, featuresByStep, random, decorationSeed, origin);
 
-        runStep(GenerationStep.Decoration.RAW_GENERATION, s);
-        //runStep(GenerationStep.Decoration.LAKES, s);
-        runStep(GenerationStep.Decoration.LOCAL_MODIFICATIONS, s);
-        repeatRunStep(GenerationStep.Decoration.UNDERGROUND_ORES, s, 8);
-        runStep(GenerationStep.Decoration.UNDERGROUND_DECORATION, s);
-        //runStep(GenerationStep.Decoration.FLUID_SPRINGS, s);
-        runStep(GenerationStep.Decoration.VEGETAL_DECORATION, s);
-        runStep(GenerationStep.Decoration.TOP_LAYER_MODIFICATION, s);
+        // End islands
+        forceRunStep(GenerationStep.Decoration.RAW_GENERATION, s, Chonk.CONFIG.featureConfig.rawGenerationSteps);
+
+        // Lava lakes
+        forceRunStep(GenerationStep.Decoration.LAKES, s, Chonk.CONFIG.featureConfig.lakesSteps);
+
+        // Icebergs / Geodes
+        forceRunStep(GenerationStep.Decoration.LOCAL_MODIFICATIONS, s, Chonk.CONFIG.featureConfig.localModificationSteps);
+
+        forceRunStep(GenerationStep.Decoration.UNDERGROUND_ORES, s, Chonk.CONFIG.featureConfig.undergroundOreSteps);
+        forceRunStep(GenerationStep.Decoration.UNDERGROUND_DECORATION, s, Chonk.CONFIG.featureConfig.undergroundDecorationSteps);
+
+        forceRunStep(GenerationStep.Decoration.FLUID_SPRINGS, s, Chonk.CONFIG.featureConfig.fluidSpringsSteps);
+
+        forceRunStep(GenerationStep.Decoration.VEGETAL_DECORATION, s, Chonk.CONFIG.featureConfig.vegetalDecorationSteps);
+
+        // Ice surfaces
+        forceRunStep(GenerationStep.Decoration.TOP_LAYER_MODIFICATION, s, Chonk.CONFIG.featureConfig.topLayerModificationSteps);
     }
 
-    private static void runStep(GenerationStep.Decoration step, Session s) {
+    private static void forceRunStepInOrder(GenerationStep.Decoration step, Session s, int n) {
         int ordinal = step.ordinal();
         if (ordinal >= s.featuresByStep.size()) return;
-
+        //Chonk.LOGGER.info("Chonk force-placing " + step);
         HolderSet<PlacedFeature> stepFeatures = s.featuresByStep.get(ordinal);
         int index = 0;
         for (Holder<PlacedFeature> placedFeature : stepFeatures) {
-            s.random.setFeatureSeed(s.decorationSeed, index++, ordinal);
-            try {
-                placedFeature.value().placeWithBiomeCheck(s.genLevel, s.generator, s.random, s.origin);
-            } catch (Exception e) {
-                Chonk.LOGGER.error("Chonk failed to place " + step + " feature");
+            for (int i = 0; i < n; i++) {
+                s.random.setFeatureSeed(s.decorationSeed, index++, ordinal);
+                PlacedFeature forced = filterConditionals(placedFeature.value());
+                //Chonk.LOGGER.info("Placing feature: " + placedFeature.getRegisteredName());
+                try {
+                    forced.placeWithBiomeCheck(s.genLevel, s.generator, s.random, s.origin);
+                } catch (Exception e) {
+                    //String fullStackTrace = Arrays.toString(e.getStackTrace());
+                    Chonk.LOGGER.error("Chonk failed to force-place " + step + " feature " + placedFeature.getRegisteredName() + "\n" + e);
+                }
+                s.regenerateDecorationSeed();
             }
         }
     }
 
-    private static void repeatRunStep(GenerationStep.Decoration step, Session s, int n) {
-        for (int i = 0; i < n; i++) {
-            runStep(step, s);
+    private static void forceRunStep(GenerationStep.Decoration step, Session s, int n) {
+        if (n <= 0) return;
+
+        int ordinal = step.ordinal();
+        if (ordinal >= s.featuresByStep.size()) return;
+
+        HolderSet<PlacedFeature> stepFeatures = s.featuresByStep.get(ordinal);
+
+        List<Holder<PlacedFeature>> workItems = new ArrayList<>(stepFeatures.size() * n);
+        for (Holder<PlacedFeature> placedFeature : stepFeatures) {
+            for (int i = 0; i < n; i++) {
+                workItems.add(placedFeature);
+            }
+        }
+        for (int i = workItems.size() - 1; i > 0; i--) {
+            int j = s.random.nextInt(i + 1);
+            Collections.swap(workItems, i, j);
+        }
+
+        int index = 0;
+        for (Holder<PlacedFeature> placedFeature : workItems) {
+            s.random.setFeatureSeed(s.decorationSeed, index++, ordinal);
+            PlacedFeature forced = filterConditionals(placedFeature.value());
+            try {
+                //Chonk.LOGGER.info("Attempting feature: " + placedFeature.getRegisteredName());
+                if (forced.placeWithBiomeCheck(s.genLevel, s.generator, s.random, s.origin)) {
+                    //Chonk.LOGGER.info(" - PLACED feature: " + placedFeature.getRegisteredName());
+                }
+            } catch (Exception e) {
+                //String fullStackTrace = Arrays.toString(e.getStackTrace());
+                Chonk.LOGGER.error("Chonk failed to force-place " + step + " feature " + placedFeature.getRegisteredName() + "\n" + e);
+            }
             s.regenerateDecorationSeed();
         }
+    }
+
+    private static PlacedFeature filterConditionals(PlacedFeature original) {
+        List<PlacementModifier> filtered = original.placement().stream()
+                .filter(modifier ->
+                        !(modifier instanceof RarityFilter)
+                                //&& !(modifier instanceof HeightmapPlacement)
+                                //&& !(modifier instanceof CountPlacement)
+                                //&& !(modifier instanceof NoiseBasedCountPlacement)
+                                //&& !(modifier instanceof NoiseThresholdCountPlacement)
+                                && !(modifier instanceof BiomeFilter)
+                                //&& !(modifier instanceof InSquarePlacement)
+                )
+                .map(modifier -> {
+                    if (modifier instanceof HeightRangePlacement) {
+                        return HeightRangePlacement.of(UniformHeight.of(VerticalAnchor.BOTTOM, VerticalAnchor.TOP));
+                    }
+
+                    return modifier;
+                })
+                .toList();
+        return new PlacedFeature(original.feature(), filtered);
     }
 }
