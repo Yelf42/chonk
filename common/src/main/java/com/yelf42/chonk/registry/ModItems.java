@@ -1,13 +1,13 @@
 package com.yelf42.chonk.registry;
 
 import com.yelf42.chonk.items.CatalyzerItem;
+import com.yelf42.chonk.items.ChorusGumItem;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
-import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -27,6 +27,12 @@ public class ModItems {
             .stacksTo(16)
     );
 
+    public static RegistrySupplier<Item> CHORUS_GUM = registerItem("chorus_gum", ChorusGumItem::new, new Item.Properties()
+            .stacksTo(1)
+            .food((new FoodProperties.Builder()).nutrition(0).saturationModifier(0).alwaysEdible().build())
+    );
+
+
     public static RegistrySupplier<Item> registerItem(String name, Function<Item.Properties, Item> factory, Item.Properties properties) {
         return ITEMS.register(ResourceLocation.fromNamespaceAndPath(MOD_ID, name), () -> factory.apply(properties));
     }
@@ -42,7 +48,10 @@ public class ModItems {
                 out.accept(ModBlocks.INVERTED_EGG.get());
                 out.accept(ModBlocks.WORLD_BONE.get());
                 out.accept(ModBlocks.VOID_CELL.get());
+                out.accept(ModBlocks.VOID_BUBBLE.get());
+                out.accept(ModBlocks.REDIRECTOR.get());
                 out.accept(ModItems.CATALYZER.get());
+                out.accept(ModItems.CHORUS_GUM.get());
             }).build()
     );
 

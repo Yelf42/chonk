@@ -14,8 +14,11 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
+import net.minecraft.world.level.block.BushBlock;
+import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.block.Blocks;
@@ -174,16 +177,18 @@ public class ChonkGenerator {
         );
         ChonkFeatureDecorator.decorateChunkByStep(level, level.getChunkSource().getGenerator(), chunk, biome, seed, featureOrigin);
 
-        List<GeneratedChonk.PlacedBlock> blocks = new ArrayList<>(cube * cube * cube);
+        List<GeneratedChonk.PlacedBlock> blocks = new ArrayList<>(cube * cube * (cube + 1));
         for (int x = 0; x < cube; x++) {
             for (int y = 0; y < cube; y++) {
                 for (int z = 0; z < cube; z++) {
                     BlockState state = chunk.getBlockState(new BlockPos(originX + x, originY + y, originZ + z));
 
+                    //if (state.isAir()) continue;
+
                     // Ignore indestructible blocks
                     if (state.getDestroySpeed(null, null) < 0.0f) continue;
 
-                    // Try to remove fluids from block, else ignore // TODO is this working?
+                    // Try to remove fluids from block, else ignore
                     if (!Chonk.CONFIG.fluidCreation && !state.getFluidState().isEmpty()) {
                         if (!state.hasProperty(BlockStateProperties.WATERLOGGED)) continue;
                         state = state.setValue(BlockStateProperties.WATERLOGGED, false);
@@ -191,6 +196,28 @@ public class ChonkGenerator {
 
                     blocks.add(new GeneratedChonk.PlacedBlock(new BlockPos(x, y, z), state));
                 }
+            }
+        }
+
+        // Add 1 layer on top, for snow and plants etc
+        for (int x = 0; x < cube; x++) {
+            for (int z = 0; z < cube; z++) {
+                BlockState state = chunk.getBlockState(new BlockPos(originX + x, originY + cube, originZ + z));
+
+                if (state.blocksMotion() || state.isAir()) continue;
+                if (!(state.getBlock() instanceof BushBlock) && !(state.getBlock() instanceof SnowLayerBlock)) continue;
+                if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER) continue;
+
+                // Ignore indestructible blocks
+                if (state.getDestroySpeed(null, null) < 0.0f) continue;
+
+                // Try to remove fluids from block, else ignore
+                if (!Chonk.CONFIG.fluidCreation && !state.getFluidState().isEmpty()) {
+                    if (!state.hasProperty(BlockStateProperties.WATERLOGGED)) continue;
+                    state = state.setValue(BlockStateProperties.WATERLOGGED, false);
+                }
+
+                blocks.add(new GeneratedChonk.PlacedBlock(new BlockPos(x, cube, z), state));
             }
         }
 

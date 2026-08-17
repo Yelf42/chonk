@@ -38,6 +38,15 @@ subprojects {
         }
 
         maven { url 'https://repo.sleeping.town/' }
+
+        exclusiveContent {
+            forRepository {
+                maven { url = "https://maven.ryanhcode.dev/releases" }
+            }
+            filter {
+                includeGroup("dev.ryanhcode.sable-companion")
+            }
+        }
     }
 
     loom {

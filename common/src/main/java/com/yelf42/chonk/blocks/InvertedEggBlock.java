@@ -2,6 +2,8 @@ package com.yelf42.chonk.blocks;
 
 import com.mojang.serialization.MapCodec;
 import com.yelf42.chonk.entities.FallingInvertedEggBlockEntity;
+import com.yelf42.chonk.features.VoidBubbleFeature;
+import com.yelf42.chonk.features.VoidBubbleFeatureConfiguration;
 import com.yelf42.chonk.registry.ModBlockEntities;
 import com.yelf42.chonk.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -34,6 +36,8 @@ public class InvertedEggBlock extends BaseEntityBlock {
     public static final MapCodec<InvertedEggBlock> CODEC = simpleCodec(InvertedEggBlock::new);
 
     public static final VoxelShape SHAPE = Block.box(5.0F, 5.0F, 5.0F, 11.0F, 11.0F, 11.0F);
+
+    private static final VoidBubbleFeature VOID_BUBBLE_FEATURE = new VoidBubbleFeature(VoidBubbleFeatureConfiguration.CODEC);
 
     public InvertedEggBlock(Properties properties) {
         super(properties);
@@ -107,7 +111,9 @@ public class InvertedEggBlock extends BaseEntityBlock {
 
     @Override
     public void wasExploded(Level level, BlockPos blockPos, Explosion explosion) {
-        // TODO
+        if (level instanceof ServerLevel serverLevel) {
+            VOID_BUBBLE_FEATURE.place(new VoidBubbleFeatureConfiguration(1), serverLevel, serverLevel.getChunkSource().getGenerator(), serverLevel.getRandom(), blockPos);
+        }
         super.wasExploded(level, blockPos, explosion);
     }
 }

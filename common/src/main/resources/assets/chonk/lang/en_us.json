@@ -3,5 +3,25 @@
 
   "block.chonk.inverted_egg": "Inverted Egg",
   "item.chonk.inverted_egg":  "Inverted Egg",
-  "entity.chunk.falling_inverted_egg": "Falling Inverted Egg"
+  "entity.chunk.falling_inverted_egg": "Falling Inverted Egg",
+
+  "block.chonk.redirector": "Redirector",
+  "item.chonk.redirector":  "Redirector",
+
+  "block.chonk.void_cell": "Void Cell",
+  "item.chonk.void_cell":  "Void Cell",
+  "entity.chunk.rising_void_cell": "Rising Void Cell",
+
+  "block.chonk.world_bone": "World Bone",
+  "item.chonk.world_bone":  "World Bone",
+
+  "block.chonk.osterra": "Osterra",
+  "block.chonk.osterra_core": "Osterra Core",
+
+  "item.chonk.catalyzer":  "Catalyzer",
+
+
+  "subtitles.block.osterra_splash": "Splash",
+  "subtitles.block.void_cell.pick": "Picked Void Cell"
+
 }

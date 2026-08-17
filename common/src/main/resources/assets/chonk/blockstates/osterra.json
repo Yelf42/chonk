@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
-      "model": "minecraft:block/air"
+    "shape=full": {
+      "model": "minecraft:block/end_stone_bricks"
+    },
+    "shape=center": {
+      "model": "minecraft:block/end_stone_brick_slab"
     }
   }
 }

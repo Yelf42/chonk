@@ -1,0 +1,8 @@
+{
+  "values": [
+    {
+      "id": "invalid_mod:non_existent_feature",
+      "required": false
+    }
+  ]
+}

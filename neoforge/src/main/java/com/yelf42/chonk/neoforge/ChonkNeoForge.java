@@ -25,7 +25,7 @@ public final class ChonkNeoForge {
             //eventBus.addListener(ChonkNeoForgeClient::registerBlockColors);
             //eventBus.addListener(ChonkNeoForgeClient::registerItemColors);
             eventBus.addListener(ChonkNeoForgeClient::registerEntityRenderers);
-            //eventBus.addListener(ChonkNeoForgeClient::registerParticleFactories);
+            eventBus.addListener(ChonkNeoForgeClient::registerParticleFactories);
             //eventBus.addListener(ChonkNeoForgeClient::registerShaders);
         }
     }

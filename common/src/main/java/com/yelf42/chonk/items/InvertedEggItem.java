@@ -1,8 +1,12 @@
 package com.yelf42.chonk.items;
 
 import com.yelf42.chonk.client.renderer.item.InvertedEggItemRenderer;
+import com.yelf42.chonk.registry.ModEffects;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -17,6 +21,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.function.Consumer;
 
+// TODO crashed when died holding this?
 public class InvertedEggItem extends BlockItem implements GeoItem {
 
     protected static final RawAnimation DEPLOY_ANIM = RawAnimation.begin().thenLoop("idle");
@@ -58,6 +63,11 @@ public class InvertedEggItem extends BlockItem implements GeoItem {
 
     @Override
     public void inventoryTick(ItemStack itemStack, Level level, Entity entity, int i, boolean bl) {
-        // TODO give Responsibility effect
+        if (level instanceof ServerLevel serverLevel
+                && serverLevel.getGameTime() % 20 == 0
+                && entity instanceof Player player
+                && !player.isCreative()) {
+            player.addEffect(ModEffects.responsibilityInstance());
+        }
     }
 }

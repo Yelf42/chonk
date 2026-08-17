@@ -12,6 +12,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.progress.ChunkProgressListener;
 import net.minecraft.util.RandomSource;
+import net.minecraft.util.random.WeightedEntry;
+import net.minecraft.util.random.WeightedRandom;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
@@ -19,6 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.SurfaceRules;
+import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -44,10 +47,24 @@ public abstract class MinecraftServerMixin implements ChonkGeneratorProvider {
     @Shadow
     @Final
     private RandomSource random;
-    @Unique
-    Map<ResourceKey<Level>, ChonkGenerator> levelsToChonkGenerators = new HashMap<>();
 
-    // TODO split vanilla biomes to gives different radii increasing variety
+    @Unique
+    Map<ResourceKey<Level>, ChonkGenerator> chonk$levelsToChonkGenerators = new HashMap<>();
+
+    @Unique
+    List<Pair<ResourceKey<Level>, Integer>> chonk$levelWeights = new ArrayList<>();
+    @Unique
+    int chonk$totalWeight = 0;
+    @Unique
+    private Optional<ResourceKey<Level>> chonk$pickWeightedLevel() {
+        List<WeightedEntry.Wrapper<ResourceKey<Level>>> wrapped = chonk$levelWeights.stream()
+                .map(pair -> WeightedEntry.wrap(pair.getLeft(), pair.getRight()))
+                .toList();
+
+        return WeightedRandom.getRandomItem(this.random, wrapped, chonk$totalWeight)
+                .map(WeightedEntry.Wrapper::data);
+    }
+
     @Inject(method = "prepareLevels", at = @At("TAIL"))
     private void createChonkGenerators(ChunkProgressListener chunkProgressListener, CallbackInfo ci) {
         try {
@@ -83,14 +100,17 @@ public abstract class MinecraftServerMixin implements ChonkGeneratorProvider {
 //                    Chonk.LOGGER.info(" - " + biome.getRegisteredName());
 //                }
 
-                levelsToChonkGenerators.put(entry.getKey(),
+                chonk$levelWeights.add(Pair.of(entry.getKey(), biomes.size()));
+                chonk$totalWeight += biomes.size();
+
+                chonk$levelsToChonkGenerators.put(entry.getKey(),
                         new ChonkGenerator(
                                 this.registryAccess(),
                                 noiseGeneratorSettingsResourceKey,
-                                handleSpecialYLevels(entry.getKey(), l.getMinBuildHeight(), l.getMaxBuildHeight()),
+                                chonk$handleSpecialYLevels(entry.getKey(), l.getMinBuildHeight(), l.getMaxBuildHeight()),
                                 l.getMinBuildHeight(),
                                 l.getLogicalHeight(),
-                                handleSpecialSurfaceRules(entry.getKey(), surfaceRules),
+                                chonk$handleSpecialSurfaceRules(entry.getKey(), surfaceRules),
                                 defaultBlockState,
                                 biomes
                         )
@@ -103,7 +123,7 @@ public abstract class MinecraftServerMixin implements ChonkGeneratorProvider {
     }
 
     @Unique
-    private int handleSpecialYLevels(ResourceKey<Level> levelKey, int min, int max) {
+    private int chonk$handleSpecialYLevels(ResourceKey<Level> levelKey, int min, int max) {
         if (levelKey == Level.OVERWORLD) {
             return 0;
         }
@@ -111,25 +131,27 @@ public abstract class MinecraftServerMixin implements ChonkGeneratorProvider {
     }
 
     @Unique
-    private SurfaceRules.RuleSource handleSpecialSurfaceRules(ResourceKey<Level> levelKey, SurfaceRules.RuleSource surfaceRules) {
+    private SurfaceRules.RuleSource chonk$handleSpecialSurfaceRules(ResourceKey<Level> levelKey, SurfaceRules.RuleSource surfaceRules) {
         if (levelKey == Level.OVERWORLD) {
             return SurfaceRuleData.overworldLike(false, false, false);
         }
         return surfaceRules;
     }
 
+    /// ChonkGeneratorProvider implementations
+
     @Override
     public Map<ResourceKey<Level>, ChonkGenerator> chonk$getGenerators() {
-        return this.levelsToChonkGenerators;
+        return this.chonk$levelsToChonkGenerators;
     }
 
     @Override
     public @Nullable ChonkGenerator chonk$getGeneratorFromLevelKey(ResourceKey<Level> levelResourceKey) {
-        return this.levelsToChonkGenerators.get(levelResourceKey);
+        return this.chonk$levelsToChonkGenerators.get(levelResourceKey);
     }
-    // TODO Weight based on number of biomes?
+
     @Override
     public ChonkGenerator chonk$getRandomGenerator() {
-        return this.levelsToChonkGenerators.values().stream().toList().get(this.random.nextInt(this.levelsToChonkGenerators.values().size()));
+        return chonk$getGeneratorFromLevelKey(chonk$pickWeightedLevel().orElse(Level.OVERWORLD));
     }
 }

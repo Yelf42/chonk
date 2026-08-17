@@ -1,0 +1,29 @@
+{
+  "block.osterra_splash": {
+    "sounds": [
+      {
+        "name": "mob/dolphin/splash1",
+        "pitch": 1.2,
+        "volume": 0.9
+      },
+      {
+        "name": "mob/dolphin/splash2",
+        "pitch": 1.2,
+        "volume": 0.9
+      },
+      {
+        "name": "mob/dolphin/splash3",
+        "pitch": 1.2,
+        "volume": 0.9
+      }
+    ],
+    "subtitle": "subtitles.block.osterra_splash"
+  },
+  "block.void_cell.pick": {
+    "sounds": [
+      "item/sweet_berries/pick_from_bush1",
+      "item/sweet_berries/pick_from_bush2"
+    ],
+    "subtitle": "subtitles.block.void_cell.pick"
+  }
+}

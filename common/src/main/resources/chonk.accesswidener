@@ -12,3 +12,5 @@ accessible method net/minecraft/world/entity/item/FallingBlockEntity <init> (Lne
 
 accessible method net/minecraft/world/level/levelgen/placement/HeightmapPlacement <init> (Lnet/minecraft/world/level/levelgen/Heightmap$Types;)V
 accessible method net/minecraft/world/level/levelgen/placement/HeightRangePlacement <init> (Lnet/minecraft/world/level/levelgen/heightproviders/HeightProvider;)V
+
+accessible method net/minecraft/core/particles/SimpleParticleType <init> (Z)V

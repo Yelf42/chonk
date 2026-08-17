@@ -7,6 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
@@ -24,6 +25,7 @@ public class ChonkGenerationTask {
     private ChonkGenerator.GeneratedChonk result;
     private int cursor;
     private double carry;
+    private int generatingCooldown = 0;
 
     public ChonkGenerationTask(
             ChonkGenerator generator,
@@ -39,9 +41,11 @@ public class ChonkGenerationTask {
         this.phase = Phase.GENERATING;
         this.cursor = 0;
         this.carry = 0.0;
+        this.generatingCooldown = cube * Chonk.CONFIG.minGenerationTime;
     }
 
     // Create from previous data (post restart)
+    // Discards generation, only continues with placing
     private ChonkGenerationTask(ChonkGenerator.GeneratedChonk result, int cursor, double carry) {
         this.future = null;
         this.result = result;
@@ -58,8 +62,26 @@ public class ChonkGenerationTask {
         return phase != Phase.GENERATING;
     }
 
+    public double getProgress() {
+        if (result == null) return 0.0;
+        int total = result.blocks().size();
+        return total == 0 ? 1.0 : (double) cursor / total;
+    }
+
+    public int getPlacedCount() {
+        return cursor;
+    }
+
+    public int getTotalCount() {
+        return result == null ? 0 : result.blocks().size();
+    }
 
     public void tick(ServerLevel level, double blocksPerTick) {
+        if (generatingCooldown > 0) {
+            generatingCooldown--;
+            if (generatingCooldown <= 0) Chonk.LOGGER.info("taskCooldown over"); // TODO placeholder
+        }
+
         if (phase == Phase.GENERATING) {
             if (future == null || !future.isDone()) return;
             try {
@@ -81,7 +103,10 @@ public class ChonkGenerationTask {
             int end = Math.min(cursor + toPlace, blocks.size());
             for (int i = cursor; i < end; i++) {
                 ChonkGenerator.GeneratedChonk.PlacedBlock placed = blocks.get(i);
-                level.setBlock(result.placementOrigin().offset(placed.relative()), placed.state(), 18);
+                BlockState replacing = level.getBlockState(result.placementOrigin().offset(placed.relative()));
+                if (replacing.isAir() || replacing.canBeReplaced()) {
+                    level.setBlock(result.placementOrigin().offset(placed.relative()), placed.state(), 18);
+                }
             }
             cursor = end;
             if (cursor >= blocks.size()) {

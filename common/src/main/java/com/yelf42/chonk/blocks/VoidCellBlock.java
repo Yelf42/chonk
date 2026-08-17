@@ -3,7 +3,10 @@ package com.yelf42.chonk.blocks;
 import com.mojang.serialization.MapCodec;
 import com.yelf42.chonk.Chonk;
 import com.yelf42.chonk.registry.ModBlocks;
+import com.yelf42.chonk.registry.ModSounds;
 import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -20,8 +23,6 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-// TODO custom item to stop player placement
-// TODO roots arent going away after breaking
 public class VoidCellBlock extends BaseEntityBlock {
 
     public static final MapCodec<VoidCellBlock> CODEC = simpleCodec(VoidCellBlock::new);
@@ -56,7 +57,7 @@ public class VoidCellBlock extends BaseEntityBlock {
     protected InteractionResult useWithoutItem(BlockState blockState, Level level, BlockPos blockPos, Player player, BlockHitResult blockHitResult) {
         if (player.getMainHandItem().isEmpty()) {
             level.setBlock(blockPos, Blocks.AIR.defaultBlockState(), 3);
-            // TODO sfx
+            level.playSound(player, blockPos, ModSounds.VOID_CELL_PICK.get(), SoundSource.BLOCKS);
             player.addItem(new ItemStack(ModBlocks.VOID_CELL.get().asItem(), 1));
             return InteractionResult.sidedSuccess(level.isClientSide());
         }
@@ -65,7 +66,7 @@ public class VoidCellBlock extends BaseEntityBlock {
 
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos blockPos, BlockState blockState, Player player) {
-        // TODO sfx
+        level.playSound(player, blockPos, ModSounds.VOID_CELL_PICK.get(), SoundSource.BLOCKS);
         player.addItem(new ItemStack(ModBlocks.VOID_CELL.get().asItem(), 1));
         return super.playerWillDestroy(level, blockPos, blockState, player);
     }

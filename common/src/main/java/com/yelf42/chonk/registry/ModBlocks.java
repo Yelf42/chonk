@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
 
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -82,6 +83,37 @@ public class ModBlocks {
                     .strength(-1.0F, 3600000.0F)
                     .noLootTable()
                     .isValidSpawn(((blockState, blockGetter, blockPos, object) -> false))
+    );
+
+    public static final RegistrySupplier<Block> REDIRECTOR = registerBlockWithItem(
+            "redirector",
+            RedirectorBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_CYAN)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.GLASS)
+                    .pushReaction(PushReaction.BLOCK)
+                    .noOcclusion()
+                    .lightLevel((s) -> 6)
+                    .strength(2.0F, 9.0F),
+            p -> p
+                    .rarity(Rarity.EPIC)
+    );
+
+    public static final RegistrySupplier<Block> VOID_BUBBLE = registerBlockWithItem(
+            "void_bubble",
+            VoidBubbleBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .requiresCorrectToolForDrops()
+                    .pushReaction(PushReaction.PUSH_ONLY)
+                    .noOcclusion()
+                    .noCollission()
+                    .noTerrainParticles()
+                    .sound(SoundType.EMPTY)
+                    .strength(0.0F, 3600000.0F),
+            p -> p
+                    .rarity(Rarity.EPIC)
     );
 
     public static <T extends Block> RegistrySupplier<T> registerBlockWithoutItem(String name, Function<Block.Properties, T> factory, BlockBehaviour.Properties properties) {

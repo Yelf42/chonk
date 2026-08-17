@@ -110,9 +110,11 @@ public class ChonkGenLevel implements WorldGenLevel {
         this.random = level.getChunkSource().randomState()
                 .getOrCreateRandomFactory(ResourceLocation.fromNamespaceAndPath("chonk", "gen_level_random"))
                 .at(this.centerPos.getWorldPosition());
-        this.dimensionType = level.dimensionType();
-        // TODO this.dimensionType = level.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE).get(BuiltinDimensionTypes.NETHER);
         this.biomeManager = new BiomeManager((x, y, z) -> this.biome, BiomeManager.obfuscateSeed(this.seed));
+
+
+        //this.dimensionType = level.dimensionType();
+        this.dimensionType = level.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE).get(BuiltinDimensionTypes.NETHER);
     }
 
     private static ChunkAccess buildPaddingChunk(ChunkPos pos, LevelHeightAccessor heightAccessor, Registry<Biome> biomeRegistry) {
